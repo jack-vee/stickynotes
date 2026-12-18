@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'">
+<title>Stickynotes</title>
+<meta name="description" content="Private sticky notes with Markdown, checklists and to-dos. End-to-end encrypted, synced through your own Google Drive.">
+<meta name="theme-color" content="#263238">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stickynotes">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ Setup / unlock screens ============ -->
+<section id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <img src="icons/icon-192.png" alt="" class="gate-logo">
+    <h1>Stickynotes</h1>
+
+    <div id="gate-clientid" class="gate-step" hidden>
+      <p>One-time setup: paste the <strong>Google OAuth Client ID</strong> you created for this site (see the setup guide).</p>
+      <label for="clientid-input">Client ID</label>
+      <input id="clientid-input" type="text" autocomplete="off" spellcheck="false" placeholder="1234567890-abc.apps.googleusercontent.com">
+      <button id="clientid-save" class="btn primary">Save</button>
+      <p class="hint">This page's address (needed for the Client ID): <code id="origin-text"></code></p>
+    </div>
+
+    <div id="gate-signin" class="gate-step" hidden>
+      <p>Sign in with Google. Your notes are kept in a hidden app folder in <strong>your own</strong> Google Drive, and they're encrypted before they leave this device.</p>
+      <button id="signin-btn" class="btn primary google">Sign in with Google</button>
+    </div>
+
+    <form id="gate-create" class="gate-step" hidden>
+      <p>Create an <strong>encryption passphrase</strong>. Your notes are locked with it on this device. Google can't read them, and neither can anyone else.</p>
+      <label for="new-pass">Passphrase</label>
+      <input id="new-pass" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="new-pass2">Repeat passphrase</label>
+      <input id="new-pass2" type="password" autocomplete="new-password" minlength="8" required>
+      <p class="warn">If you forget this passphrase, your notes <strong>can't be recovered</strong>. Write it down somewhere safe.</p>
+      <label class="check"><input id="remember-create" type="checkbox" checked> Stay unlocked on this device</label>
+      <button class="btn primary" type="submit">Create my notebook</button>
+    </form>
+
+    <form id="gate-unlock" class="gate-step" hidden>
+      <p id="unlock-msg">Enter your passphrase to unlock your notes.</p>
+      <label for="unlock-pass">Passphrase</label>
+      <input id="unlock-pass" type="password" autocomplete="current-password" required>
+      <label class="check"><input id="remember-unlock" type="checkbox" checked> Stay unlocked on this device</label>
+      <button class="btn primary" type="submit">Unlock</button>
+    </form>
+
+    <p id="gate-error" class="error" role="alert" hidden></p>
+    <p id="gate-busy" class="hint" hidden>Working…</p>
+  </div>
+</section>
+
+<!-- ============ Main app ============ -->
+<div id="app" hidden>
+  <header class="topbar">
+    <img src="icons/icon-192.png" alt="" class="logo">
+    <span class="brand">Stickynotes</span>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search notes" aria-label="Search notes">
+    </div>
+    <button id="sync-btn" class="sync" title="Sync now" aria-label="Sync status">
+      <span class="dot"></span><span id="sync-text">Offline</span>
+    </button>
+    <div class="menu-wrap">
+      <button id="menu-btn" class="icon-btn" aria-label="Menu" aria-haspopup="true">⋮</button>
+      <div id="menu" class="menu" hidden>
+        <button data-act="notify">Turn on reminders</button>
+        <button data-act="export">Export notes (JSON)</button>
+        <button data-act="lock">Lock</button>
+        <button data-act="signout">Sign out of this device</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main>
+    <div class="composer" role="group" aria-label="New note">
+      <span class="composer-label">Take a note…</span>
+      <button class="btn ghost" data-new="text" title="Text note">✎ Text</button>
+      <button class="btn ghost" data-new="check" title="Tick list">☑ Tick list</button>
+      <button class="btn ghost" data-new="todo" title="To-do list">⏰ To-do</button>
+    </div>
+
+    <div id="due-strip" class="due-strip" hidden></div>
+
+    <h2 id="pinned-h" class="section-h" hidden>Pinned</h2>
+    <div id="pinned" class="grid"></div>
+    <h2 id="others-h" class="section-h" hidden>Others</h2>
+    <div id="others" class="grid"></div>
+    <p id="empty" class="empty" hidden>No notes yet. Pick a note type above to start one.</p>
+  </main>
+</div>
+
+<!-- ============ Editor dialog ============ -->
+<dialog id="editor" class="editor" aria-label="Edit note">
+  <div class="editor-inner">
+    <input id="ed-title" class="ed-title" placeholder="Title" aria-label="Title">
+    <div id="ed-blocks"></div>
+    <div class="ed-add">
+      <span>Add:</span>
+      <button class="chip" data-add="text">✎ Text</button>
+      <button class="chip" data-add="check">☑ Tick list</button>
+      <button class="chip" data-add="todo">⏰ To-do</button>
+    </div>
+    <div class="ed-foot">
+      <div id="ed-colors" class="colors" role="radiogroup" aria-label="Note colour"></div>
+      <span class="spacer"></span>
+      <button id="ed-pin" class="icon-btn" title="Pin">📌</button>
+      <button id="ed-delete" class="icon-btn" title="Delete note">🗑</button>
+      <button id="ed-close" class="btn primary">Done</button>
+    </div>
+    <p id="ed-meta" class="ed-meta"></p>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
